@@ -604,6 +604,49 @@ end
         @test collect(keys(c)) == [1, 3, 5]
     end
 
+    @testset "deepcopy rehashes the copied keys (#115)" begin
+        # `Ref`s hash by identity, so their copies belong in other slots
+        d = OrderedDict(Ref(1) => 1, Ref(2) => 2, Ref(3) => 3)
+        delete!(d, first(keys(d)))
+        d2 = deepcopy(d)
+        @test all(k -> haskey(d2, k), keys(d2))
+        @test [d2[k] for k in keys(d2)] == [2, 3]
+        @test [k[] for k in keys(d2)] == [2, 3]
+        @test !any(k -> haskey(d2, k), keys(d))
+        k = Ref(4)
+        d2[k] = 4
+        @test d2[k] == 4
+        @test collect(values(d2)) == [2, 3, 4]
+
+        # objects shared between keys and values, or with the dict itself,
+        # stay shared in the copy
+        r = Ref(0)
+        x = OrderedDict{Any,Any}(r => r)
+        x[:self] = x
+        y = deepcopy(x)
+        ry = first(keys(y))
+        @test ry !== r
+        @test y[ry] === ry
+        @test y[:self] === y
+
+        # a dict that is its own first key, then gets more keys: building the
+        # copy must not rehash it, since hashing it recurses (#65)
+        w = OrderedDict{Any,Int}()
+        sizehint!(w, 32)
+        w[w] = 0
+        for i in 1:20
+            w[i] = i
+        end
+        w2 = deepcopy(w)
+        @test length(w2) == 21
+        @test first(keys(w2)) === w2
+
+        s = OrderedSet([Ref(1), Ref(2)])
+        s2 = deepcopy(s)
+        @test all(in(s2), s2)
+        @test [r[] for r in s2] == [1, 2]
+    end
+
     @testset "last/pop!/popfirst! skip deleted holes" begin
         d = OrderedDict(1 => :a, 2 => :b, 3 => :c)
         delete!(d, 3)
