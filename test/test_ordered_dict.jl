@@ -645,6 +645,19 @@ end
         s2 = deepcopy(s)
         @test all(in(s2), s2)
         @test [r[] for r in s2] == [1, 2]
+
+        # isbits keys and values hash the same in the copy: a plain copy will do
+        b = OrderedDict(1 => 1.0, 2 => 2.0, 3 => 3.0)
+        delete!(b, 2)
+        b2 = deepcopy(b)
+        @test b2 isa OrderedDict{Int,Float64}
+        @test b2 !== b
+        @test collect(b2) == [1 => 1.0, 3 => 3.0]
+        b2[4] = 4.0
+        @test !haskey(b, 4)
+        # the copy is recorded, so a dict reached twice is copied once
+        v = deepcopy([b, b])
+        @test v[1] === v[2]
     end
 
     @testset "last/pop!/popfirst! skip deleted holes" begin
