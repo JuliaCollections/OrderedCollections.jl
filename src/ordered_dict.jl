@@ -52,6 +52,26 @@ OrderedDict() = OrderedDict{Any,Any}()
 OrderedDict(kv::Tuple{}) = OrderedDict()
 copy(d::OrderedDict) = OrderedDict(d)
 
+# The copied keys can hash differently from the originals (e.g. keys hashed by
+# `objectid`), so rebuild the table by inserting them, like `Base.Dict` does.
+# It is sized first so that it is not rehashed while it is built: rehashing a
+# dict that is one of its own keys recurses (#65).
+function Base.deepcopy_internal(d::OrderedDict, stackdict::IdDict)
+    if haskey(stackdict, d)
+        return stackdict[d]::typeof(d)
+    end
+    if isbitstype(eltype(d))
+        return (stackdict[d] = copy(d))
+    end
+    dest = empty(d)
+    stackdict[d] = dest
+    sizehint!(dest, length(d))
+    for (k, v) in d
+        dest[Base.deepcopy_internal(k, stackdict)] = Base.deepcopy_internal(v, stackdict)
+    end
+    return dest
+end
+
 # TODO: this can probably be simplified using `eltype` as a THT (Tim Holy trait)
 # OrderedDict{K,V}(kv::Tuple{Vararg{Tuple{K,V}}})     = OrderedDict{K,V}(kv)
 # OrderedDict{K  }(kv::Tuple{Vararg{Tuple{K,Any}}})   = OrderedDict{K,Any}(kv)
