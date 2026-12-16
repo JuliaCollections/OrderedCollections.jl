@@ -75,6 +75,17 @@ end
         @test collect(values(dc)) == collect(values(d))
     end
 
+    @testset "convert rejects key collisions" begin
+        # Float32 cannot distinguish these consecutive integer keys.
+        pairs = [(2^24) => :first, (2^24 + 1) => :second]
+        d = OrderedDict(pairs)
+        @test Float32(first(pairs).first) == Float32(last(pairs).first)
+        @test_throws ErrorException("key collision during dictionary conversion") convert(OrderedDict{Float32,Symbol}, d)
+        dc = convert(OrderedDict{Float64,Symbol}, d)
+        @test collect(dc) == [Float64(k) => v for (k, v) in pairs]
+        @test collect(d) == pairs
+    end
+
     @testset "setindex! key conversion" begin
         comparisons = Ref(0)
         key = EqualityCountingKey(1, comparisons)
