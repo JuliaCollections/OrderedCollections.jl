@@ -252,6 +252,12 @@ using OrderedCollections, Test
         @test isequal(replace(s, 1 => 0, 2 => 5), LittleSet([0, 5, 3, 4]))
         s = LittleSet{Int, Tuple{Vararg{Int}}}((1,2,3,4))
         @test isequal(replace(s, 1 => 0, 2 => 5), LittleSet((0, 5, 3, 4)))
+        # `count` limits replacements, not unchanged elements examined
+        @test isequal(replace(s, 3 => 9, count=1), LittleSet((1, 2, 9, 4)))
+        @test isequal(replace(x -> x > 2 ? 9 : x, s, count=1), LittleSet((1, 2, 9, 4)))
+        # replacing into an existing element must not duplicate it
+        @test isequal(replace(s, 3 => 4), LittleSet((1, 2, 4)))
+        @test isequal(replace(LittleSet([1,2,3,4]), 3 => 4), LittleSet([1, 2, 4]))
     end
 
     @testset "empty set" begin
