@@ -291,7 +291,7 @@ function Base.replace(
             old_item = @inbounds(getfield(old_data, i))
             if c > 0
                 new_item = f(old_item)
-                if new_item == old_item
+                if !isequal(new_item, old_item)
                     c -= 1
                 end
             else
@@ -299,7 +299,7 @@ function Base.replace(
             end
             @inbounds(setindex!(v, new_item, i))
         end
-        new_data = (v...,)
+        new_data = Tuple(unique(v))
         T2 = eltype(new_data)
         if isa(s, LittleSet{T, Tuple{Vararg{T}}})
             return LittleSet{T2, Tuple{Vararg{T2}}}(new_data)
@@ -307,7 +307,7 @@ function Base.replace(
             return LittleSet{T2, typeof(new_data)}(new_data)
         end
     else
-        new_data = replace(f, old_data, count=count)
+        new_data = unique!(replace(f, old_data, count=count))
         return LittleSet(new_data)
     end
 end
